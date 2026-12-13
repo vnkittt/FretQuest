@@ -1,0 +1,1669 @@
+<!DOCTYPE html>
+<html lang="en" class="dark">
+<head>
+    <meta charset="UTF-8">
+    <meta name="viewport" content="width=device-width, initial-scale=1.0">
+    <title>FretQuest — Interactive Guitar Learning Studio</title>
+    <!-- Tailwind CSS -->
+    <script src="https://cdn.tailwindcss.com"></script>
+    <!-- Fonts: Inter & JetBrains Mono -->
+    <link rel="preconnect" href="https://fonts.googleapis.com">
+    <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
+    <link href="https://fonts.googleapis.com/css2?family=Inter:wght@400;500;600;700;800&family=JetBrains+Mono:wght@400;500;600;700&display=swap" rel="stylesheet">
+    <!-- Marked & DOMPurify for AI Guitar Coach Markdown -->
+    <script src="https://cdn.jsdelivr.net/npm/marked/marked.min.js"></script>
+    <script src="https://cdn.jsdelivr.net/npm/dompurify@3.0.9/dist/purify.min.js"></script>
+    <!-- Lucide Icons -->
+    <script src="https://unpkg.com/lucide@latest"></script>
+
+    <script>
+        tailwind.config = {
+            darkMode: 'class',
+            theme: {
+                extend: {
+                    fontFamily: {
+                        sans: ['Inter', 'sans-serif'],
+                        mono: ['JetBrains Mono', 'monospace'],
+                    },
+                    colors: {
+                        studio: {
+                            bg: '#121417',
+                            card: '#181b20',
+                            elevated: '#20242b',
+                            border: '#2c313a',
+                        },
+                        amber: {
+                            450: '#f59e0b',
+                        }
+                    },
+                    animation: {
+                        'fade-in': 'fadeIn 0.2s ease-out forwards',
+                        'pulse-fast': 'pulse 0.8s cubic-bezier(0.4, 0, 0.6, 1) infinite',
+                    },
+                    keyframes: {
+                        fadeIn: {
+                            '0%': { opacity: '0', transform: 'translateY(4px)' },
+                            '100%': { opacity: '1', transform: 'translateY(0)' },
+                        }
+                    }
+                }
+            }
+        }
+    </script>
+
+    <style>
+        /* Custom Scrollbar */
+        ::-webkit-scrollbar { width: 6px; height: 6px; }
+        ::-webkit-scrollbar-track { background: #121417; }
+        ::-webkit-scrollbar-thumb { background: #2c313a; border-radius: 9999px; }
+        ::-webkit-scrollbar-thumb:hover { background: #475569; }
+
+        /* Rosewood Fretboard Grain & Depth */
+        .rosewood-board {
+            background:
+                repeating-linear-gradient(
+                    90deg,
+                    rgba(255, 255, 255, 0.015) 0px,
+                    rgba(255, 255, 255, 0.015) 2px,
+                    transparent 2px,
+                    transparent 14px
+                ),
+                linear-gradient(180deg, #2b1912 0%, #3b2218 50%, #26150f 100%);
+            box-shadow: inset 0 6px 18px rgba(0, 0, 0, 0.65), inset 0 -6px 18px rgba(0, 0, 0, 0.65);
+        }
+
+        /* Metallic Fret Wire */
+        .fret-wire {
+            background: linear-gradient(90deg, #64748b 0%, #e2e8f0 45%, #94a3b8 75%, #475569 100%);
+            box-shadow: 2px 0 4px rgba(0, 0, 0, 0.6);
+        }
+
+        /* Bone Nut */
+        .guitar-nut {
+            background: linear-gradient(90deg, #d6cfc2 0%, #f7f3eb 50%, #cfc6b6 100%);
+            box-shadow: 3px 0 8px rgba(0, 0, 0, 0.75);
+        }
+
+        /* Guitar String Vibrations */
+        @keyframes stringVibrate {
+            0% { transform: translateY(0px); }
+            20% { transform: translateY(-2.5px); }
+            40% { transform: translateY(2.5px); }
+            60% { transform: translateY(-1.5px); }
+            80% { transform: translateY(1.5px); }
+            100% { transform: translateY(0px); }
+        }
+        .string-vibrating {
+            animation: stringVibrate 0.28s ease-out;
+        }
+
+        /* Wound vs Plain Strings */
+        .string-wound {
+            background: repeating-linear-gradient(
+                90deg,
+                #d97706 0px,
+                #fbbf24 2px,
+                #92400e 4px
+            );
+            box-shadow: 0 2px 3px rgba(0, 0, 0, 0.75);
+        }
+        .string-plain {
+            background: linear-gradient(180deg, #f8fafc 0%, #94a3b8 100%);
+            box-shadow: 0 2px 3px rgba(0, 0, 0, 0.75);
+        }
+
+        /* Markdown formatting for AI Coach */
+        .coach-markdown p { margin-bottom: 0.6rem; line-height: 1.55; }
+        .coach-markdown p:last-child { margin-bottom: 0; }
+        .coach-markdown ul { list-style-type: disc; padding-left: 1.25rem; margin-bottom: 0.6rem; }
+        .coach-markdown ol { list-style-type: decimal; padding-left: 1.25rem; margin-bottom: 0.6rem; }
+        .coach-markdown li { margin-bottom: 0.25rem; }
+        .coach-markdown strong { color: #fbbf24; font-weight: 600; }
+        .coach-markdown code {
+            font-family: 'JetBrains Mono', monospace;
+            background: rgba(245, 158, 11, 0.15);
+            color: #fcd34d;
+            padding: 0.1rem 0.3rem;
+            border-radius: 0.25rem;
+            font-size: 0.82em;
+        }
+        .coach-markdown pre {
+            background: #0d0f12;
+            border: 1px solid #2c313a;
+            padding: 0.75rem;
+            border-radius: 0.5rem;
+            overflow-x: auto;
+            margin: 0.5rem 0;
+            font-size: 0.8em;
+        }
+    </style>
+</head>
+<body class="bg-studio-bg text-slate-100 font-sans min-h-screen flex flex-col selection:bg-amber-500 selection:text-slate-950">
+
+    <!-- Top Studio Header with Gamification HUD -->
+    <header class="sticky top-0 z-30 bg-studio-card/95 backdrop-blur-md border-b border-studio-border px-4 lg:px-6 py-3">
+        <div class="max-w-[1600px] mx-auto flex flex-wrap items-center justify-between gap-3">
+            <!-- Brand & Audio Engine Status -->
+            <div class="flex items-center gap-3">
+                <div class="w-10 h-10 rounded-xl bg-gradient-to-br from-amber-400 to-amber-600 flex items-center justify-center text-slate-950 shadow-lg shadow-amber-500/20">
+                    <i data-lucide="guitar" class="w-6 h-6 stroke-[2.2]"></i>
+                </div>
+                <div>
+                    <div class="flex items-center gap-2">
+                        <h1 class="text-lg sm:text-xl font-extrabold tracking-tight text-white">Fret<span class="text-amber-400">Quest</span></h1>
+                        <span class="text-[10px] font-mono uppercase tracking-wider px-2 py-0.5 rounded-full bg-amber-500/15 text-amber-400 border border-amber-500/30">
+                            Studio v2
+                        </span>
+                    </div>
+                    <p class="text-xs text-slate-400 hidden sm:block">Karplus-Strong Acoustic Engine &amp; AI Guitar Coach</p>
+                </div>
+            </div>
+
+            <!-- Gamification Stats Bar -->
+            <div class="flex items-center gap-2 sm:gap-4 bg-studio-bg/90 border border-studio-border rounded-2xl px-3 sm:px-4 py-1.5">
+                <!-- Level & XP -->
+                <div class="flex items-center gap-2.5">
+                    <div class="w-8 h-8 rounded-lg bg-amber-500/15 border border-amber-500/30 flex items-center justify-center text-amber-400 font-mono font-bold text-sm" id="hud-level">
+                        L1
+                    </div>
+                    <div class="min-w-[85px] sm:min-w-[110px]">
+                        <div class="flex justify-between text-[11px] font-semibold">
+                            <span class="text-slate-300" id="hud-rank-title">Apprentice</span>
+                            <span class="text-amber-400 font-mono" id="hud-xp-text">0 / 100 XP</span>
+                        </div>
+                        <div class="w-full h-1.5 bg-studio-elevated rounded-full overflow-hidden mt-1">
+                            <div id="hud-xp-bar" class="h-full bg-gradient-to-r from-amber-500 to-yellow-300 rounded-full transition-all duration-300" style="width: 0%"></div>
+                        </div>
+                    </div>
+                </div>
+
+                <div class="h-6 w-px bg-studio-border"></div>
+
+                <!-- Streak -->
+                <div class="flex items-center gap-1.5" title="Current Quiz Streak">
+                    <i data-lucide="flame" class="w-4 h-4 text-orange-400"></i>
+                    <span class="font-mono font-bold text-sm text-white" id="hud-streak">0</span>
+                    <span class="text-xs text-slate-400 hidden md:inline">Streak</span>
+                </div>
+
+                <div class="h-6 w-px bg-studio-border"></div>
+
+                <!-- Accuracy -->
+                <div class="flex items-center gap-1.5" title="Quiz Accuracy">
+                    <i data-lucide="target" class="w-4 h-4 text-emerald-400"></i>
+                    <span class="font-mono font-bold text-sm text-white" id="hud-accuracy">--%</span>
+                </div>
+            </div>
+
+            <!-- Mobile Coach Toggle & Sound Tone Selector -->
+            <div class="flex items-center gap-2">
+                <div class="hidden md:flex items-center gap-1.5 bg-studio-elevated border border-studio-border rounded-xl px-2.5 py-1.5 text-xs">
+                    <i data-lucide="volume-2" class="w-4 h-4 text-amber-400"></i>
+                    <select id="tone-selector" aria-label="Guitar Tone" class="bg-transparent text-slate-200 font-medium focus:outline-none cursor-pointer">
+                        <option value="acoustic" class="bg-studio-card">Steel Acoustic</option>
+                        <option value="nylon" class="bg-studio-card">Warm Nylon</option>
+                        <option value="electric" class="bg-studio-card">Clean Electric</option>
+                    </select>
+                </div>
+
+                <button id="toggle-coach-mobile" type="button" class="xl:hidden flex items-center gap-1.5 px-3 py-2 rounded-xl bg-amber-500 hover:bg-amber-400 text-slate-950 font-semibold text-xs sm:text-sm transition-all active:scale-95">
+                    <i data-lucide="bot" class="w-4 h-4"></i>
+                    <span>AI Coach</span>
+                </button>
+            </div>
+        </div>
+    </header>
+
+    <!-- Main Studio Grid: Left/Center Fretboard & Tools + Right AI Coach Drawer -->
+    <div class="flex-1 max-w-[1600px] w-full mx-auto flex flex-col xl:flex-row overflow-hidden">
+
+        <!-- Primary Interactive Workspace -->
+        <main class="flex-1 overflow-y-auto p-4 lg:p-6 space-y-5">
+
+            <!-- Top Mode Switcher Tabs + Live Note Telemetry Readout -->
+            <div class="flex flex-col lg:flex-row lg:items-center justify-between gap-4 bg-studio-card border border-studio-border rounded-2xl p-3.5">
+                <!-- Mode Tabs -->
+                <div class="flex flex-wrap items-center gap-2" role="tablist">
+                    <button type="button" data-mode="explore" class="mode-tab-btn active flex items-center gap-2 px-3.5 py-2 rounded-xl text-xs sm:text-sm font-semibold bg-amber-500 text-slate-950 shadow-sm transition-all">
+                        <i data-lucide="compass" class="w-4 h-4"></i>
+                        <span>Fretboard &amp; Chords</span>
+                    </button>
+                    <button type="button" data-mode="quiz" class="mode-tab-btn flex items-center gap-2 px-3.5 py-2 rounded-xl text-xs sm:text-sm font-medium bg-studio-elevated text-slate-300 hover:text-white hover:bg-slate-700/70 transition-all">
+                        <i data-lucide="trophy" class="w-4 h-4 text-amber-400"></i>
+                        <span>Note Finder Quiz</span>
+                    </button>
+                    <button type="button" data-mode="looper" class="mode-tab-btn flex items-center gap-2 px-3.5 py-2 rounded-xl text-xs sm:text-sm font-medium bg-studio-elevated text-slate-300 hover:text-white hover:bg-slate-700/70 transition-all">
+                        <i data-lucide="repeat" class="w-4 h-4 text-sky-400"></i>
+                        <span>Progression Looper</span>
+                    </button>
+                </div>
+
+                <!-- Live Pluck Telemetry Display -->
+                <div class="flex items-center justify-between sm:justify-end gap-4 bg-studio-bg border border-studio-border rounded-xl px-4 py-2">
+                    <div class="flex items-center gap-3">
+                        <div class="w-9 h-9 rounded-lg bg-amber-500/15 border border-amber-500/30 flex items-center justify-center font-mono font-extrabold text-amber-400 text-base" id="telemetry-note">
+                            --
+                        </div>
+                        <div>
+                            <div class="text-[11px] uppercase tracking-wider text-slate-400 font-semibold">Last Plucked</div>
+                            <div class="text-xs font-mono text-slate-200" id="telemetry-details">Click any string or fret</div>
+                        </div>
+                    </div>
+                    <div class="h-6 w-px bg-studio-border"></div>
+                    <div class="text-right">
+                        <div class="text-[11px] uppercase tracking-wider text-slate-400 font-semibold">Freq / Interval</div>
+                        <div class="text-xs font-mono text-amber-300" id="telemetry-freq">0.0 Hz · Root</div>
+                    </div>
+                </div>
+            </div>
+
+            <!-- Dynamic Mode Banner (Quiz Prompt Banner when Quiz Mode is active) -->
+            <div id="quiz-banner" class="hidden bg-gradient-to-r from-studio-card via-studio-elevated to-studio-card border border-amber-500/40 rounded-2xl p-4 sm:p-5 shadow-lg animate-fade-in">
+                <div class="flex flex-col md:flex-row items-center justify-between gap-4">
+                    <div class="flex items-center gap-4">
+                        <div class="w-14 h-14 rounded-2xl bg-amber-500 text-slate-950 flex flex-col items-center justify-center shadow-md shadow-amber-500/20 shrink-0">
+                            <span class="text-[10px] font-bold uppercase tracking-wider">Find</span>
+                            <span id="quiz-target-note" class="text-2xl font-extrabold font-mono leading-none">G</span>
+                        </div>
+                        <div>
+                            <div class="flex items-center gap-2">
+                                <span class="text-xs font-bold uppercase tracking-wider text-amber-400">Fretboard Challenge</span>
+                                <span id="quiz-constraint-badge" class="text-xs font-mono px-2 py-0.5 rounded-md bg-slate-800 text-slate-200 border border-slate-700">
+                                    Any String (Frets 0–12)
+                                </span>
+                            </div>
+                            <p id="quiz-feedback-msg" class="text-sm sm:text-base font-medium text-white mt-1">
+                                Locate and pluck the note <strong class="text-amber-400">G</strong> on the fretboard below!
+                            </p>
+                        </div>
+                    </div>
+
+                    <div class="flex items-center gap-2.5 w-full md:w-auto justify-end">
+                        <select id="quiz-difficulty" aria-label="Quiz Difficulty" class="bg-studio-bg border border-studio-border text-xs sm:text-sm rounded-xl px-3 py-2 text-slate-200 focus:outline-none focus:border-amber-500">
+                            <option value="natural">Natural Notes (C–B)</option>
+                            <option value="all">All 12 Chromatic Notes</option>
+                            <option value="string-specific">Specific String + Note</option>
+                        </select>
+                        <button id="quiz-skip-btn" type="button" class="px-3.5 py-2 rounded-xl bg-studio-bg hover:bg-slate-800 border border-studio-border text-xs sm:text-sm font-medium text-slate-300 transition-all active:scale-95">
+                            Skip Note
+                        </button>
+                    </div>
+                </div>
+            </div>
+
+            <!-- Interactive 6-String, 12-Fret Guitar Fretboard Card -->
+            <section class="bg-studio-card border border-studio-border rounded-2xl p-4 sm:p-5 shadow-xl">
+                <!-- Fretboard Top Toolbar -->
+                <div class="flex flex-wrap items-center justify-between gap-3 mb-4">
+                    <div class="flex flex-wrap items-center gap-2">
+                        <!-- Show All Notes Toggle -->
+                        <button id="toggle-all-notes" type="button" class="flex items-center gap-1.5 px-3 py-1.5 rounded-xl text-xs font-semibold bg-studio-elevated border border-studio-border text-slate-300 hover:border-amber-500/50 transition-all">
+                            <i data-lucide="eye" class="w-3.5 h-3.5 text-amber-400"></i>
+                            <span>Show All Notes</span>
+                        </button>
+
+                        <!-- Scale Overlay Selector -->
+                        <div class="flex items-center gap-1.5 bg-studio-elevated border border-studio-border rounded-xl px-2.5 py-1.5 text-xs">
+                            <i data-lucide="music" class="w-3.5 h-3.5 text-amber-400"></i>
+                            <span class="text-slate-400 hidden sm:inline">Scale:</span>
+                            <select id="scale-selector" aria-label="Scale Overlay" class="bg-transparent text-slate-100 font-semibold focus:outline-none cursor-pointer">
+                                <option value="none" class="bg-studio-card">None (Off)</option>
+                                <option value="C_major" class="bg-studio-card">C Major</option>
+                                <option value="A_minor_pent" class="bg-studio-card">A Minor Pentatonic</option>
+                                <option value="G_major" class="bg-studio-card">G Major</option>
+                                <option value="E_blues" class="bg-studio-card">E Blues Scale</option>
+                            </select>
+                        </div>
+
+                        <!-- Clear Fretboard Overlay -->
+                        <button id="clear-board-btn" type="button" class="flex items-center gap-1 px-2.5 py-1.5 rounded-xl text-xs font-medium text-slate-400 hover:text-white bg-studio-bg border border-studio-border transition-all" title="Clear active chord or scale highlights">
+                            <i data-lucide="x" class="w-3.5 h-3.5"></i>
+                            <span>Clear</span>
+                        </button>
+                    </div>
+
+                    <!-- Strum Action Button -->
+                    <div class="flex items-center gap-2">
+                        <span id="active-chord-badge" class="hidden text-xs font-mono font-bold px-2.5 py-1 rounded-lg bg-amber-500/15 text-amber-400 border border-amber-500/30">
+                            Chord: C Major
+                        </span>
+                        <button id="strum-btn" type="button" class="flex items-center gap-2 px-4 py-2 rounded-xl bg-gradient-to-r from-amber-500 to-amber-600 hover:from-amber-400 hover:to-amber-500 text-slate-950 font-bold text-xs sm:text-sm shadow-md shadow-amber-500/20 transition-all active:scale-95">
+                            <i data-lucide="waves" class="w-4 h-4"></i>
+                            <span>Strum Strings</span>
+                        </button>
+                    </div>
+                </div>
+
+                <!-- Scrollable Responsive Fretboard Container -->
+                <div class="w-full overflow-x-auto pb-2">
+                    <div class="min-w-[820px] select-none">
+                        <!-- Fret Numbers Header (0 to 12) -->
+                        <div id="fret-numbers-row" class="grid grid-cols-[64px_repeat(12,1fr)] text-center text-[11px] font-mono font-semibold text-slate-400 mb-1.5 px-1">
+                            <!-- Populated via JS -->
+                        </div>
+
+                        <!-- Main Rosewood Fretboard Body -->
+                        <div id="fretboard-grid" class="relative rosewood-board rounded-xl border-2 border-[#4a2c20] overflow-hidden">
+                            <!-- Fret Inlay Dots Layer (3, 5, 7, 9, 12) -->
+                            <div id="fret-inlays-layer" class="absolute inset-0 grid grid-cols-[64px_repeat(12,1fr)] pointer-events-none z-0">
+                                <!-- Populated via JS -->
+                            </div>
+
+                            <!-- 6 Strings x 13 Columns (Open 0 + Frets 1..12) Interactive Matrix -->
+                            <div id="strings-matrix" class="relative z-10 flex flex-col divide-y divide-transparent">
+                                <!-- Populated via JS -->
+                            </div>
+                        </div>
+
+                        <!-- Legend Footer -->
+                        <div class="flex flex-wrap items-center justify-between gap-2 mt-3 text-[11px] text-slate-400 px-1">
+                            <div class="flex items-center gap-4">
+                                <span class="flex items-center gap-1.5"><span class="w-3 h-3 rounded-full bg-amber-500 inline-block"></span> Root / Chord Finger</span>
+                                <span class="flex items-center gap-1.5"><span class="w-3 h-3 rounded-full bg-sky-500 inline-block"></span> Scale Tone</span>
+                                <span class="flex items-center gap-1.5"><span class="font-mono font-bold text-emerald-400">O</span> Open String</span>
+                                <span class="flex items-center gap-1.5"><span class="font-mono font-bold text-rose-400">X</span> Muted String</span>
+                            </div>
+                            <span class="font-mono text-slate-500">Standard Tuning: E2 · A2 · D3 · G3 · B3 · E4</span>
+                        </div>
+                    </div>
+                </div>
+            </section>
+
+            <!-- Bottom Studio Panels: Chord Library & Progression Looper -->
+            <div class="grid grid-cols-1 lg:grid-cols-12 gap-5">
+
+                <!-- Interactive Chord Library (7 Cols) -->
+                <section id="chord-library-panel" class="lg:col-span-7 bg-studio-card border border-studio-border rounded-2xl p-4 sm:p-5 flex flex-col justify-between">
+                    <div>
+                        <div class="flex flex-wrap items-center justify-between gap-2 mb-3">
+                            <div>
+                                <h2 class="text-base font-bold text-white flex items-center gap-2">
+                                    <i data-lucide="grid" class="w-4 h-4 text-amber-400"></i>
+                                    Interactive Chord Library
+                                </h2>
+                                <p class="text-xs text-slate-400">Select a chord to inspect fingerings (1–4) and strum it</p>
+                            </div>
+                            <!-- Category Filter -->
+                            <div class="flex items-center gap-1 bg-studio-bg p-1 rounded-xl border border-studio-border text-xs">
+                                <button type="button" data-chord-cat="open" class="chord-cat-btn px-2.5 py-1 rounded-lg font-semibold bg-amber-500 text-slate-950 transition-all">Open Chords</button>
+                                <button type="button" data-chord-cat="barre" class="chord-cat-btn px-2.5 py-1 rounded-lg font-medium text-slate-400 hover:text-white transition-all">Barre &amp; Power</button>
+                            </div>
+                        </div>
+
+                        <!-- Chord Buttons Grid -->
+                        <div id="chord-buttons-grid" class="grid grid-cols-4 sm:grid-cols-4 gap-2.5 mt-3">
+                            <!-- Populated via JS -->
+                        </div>
+                    </div>
+
+                    <!-- Selected Chord Voicing Inspector -->
+                    <div id="chord-inspector-footer" class="mt-4 pt-3.5 border-t border-studio-border flex flex-wrap items-center justify-between gap-3">
+                        <div class="flex items-center gap-3">
+                            <div id="selected-chord-symbol" class="w-11 h-11 rounded-xl bg-studio-elevated border border-amber-500/40 flex items-center justify-center font-mono font-extrabold text-lg text-amber-400">
+                                C
+                            </div>
+                            <div>
+                                <div id="selected-chord-name" class="text-sm font-bold text-white">C Major (Open)</div>
+                                <div id="selected-chord-notes" class="text-xs font-mono text-slate-400">Notes: C · E · G · C · E</div>
+                            </div>
+                        </div>
+                        <button id="inspector-strum-btn" type="button" class="flex items-center gap-1.5 px-3.5 py-2 rounded-xl bg-studio-elevated hover:bg-amber-500 hover:text-slate-950 text-amber-400 border border-amber-500/30 font-semibold text-xs transition-all active:scale-95">
+                            <i data-lucide="play" class="w-3.5 h-3.5 fill-current"></i>
+                            <span>Strum Chord</span>
+                        </button>
+                    </div>
+                </section>
+
+                <!-- Chord Progression Looper & Metronome (5 Cols) -->
+                <section id="looper-panel" class="lg:col-span-5 bg-studio-card border border-studio-border rounded-2xl p-4 sm:p-5 flex flex-col justify-between">
+                    <div>
+                        <div class="flex items-center justify-between gap-2 mb-3">
+                            <div>
+                                <h2 class="text-base font-bold text-white flex items-center gap-2">
+                                    <i data-lucide="activity" class="w-4 h-4 text-sky-400"></i>
+                                    Progression Looper
+                                </h2>
+                                <p class="text-xs text-slate-400">Auto-strum along with a visual metronome</p>
+                            </div>
+                            <button id="looper-play-btn" type="button" class="flex items-center gap-1.5 px-3.5 py-2 rounded-xl bg-emerald-500 hover:bg-emerald-400 text-slate-950 font-bold text-xs shadow-md shadow-emerald-500/20 transition-all active:scale-95">
+                                <i id="looper-play-icon" data-lucide="play" class="w-3.5 h-3.5 fill-current"></i>
+                                <span id="looper-play-label">Start Loop</span>
+                            </button>
+                        </div>
+
+                        <!-- Progression Selector -->
+                        <div class="mb-3">
+                            <label for="progression-select" class="block text-[11px] font-semibold uppercase tracking-wider text-slate-400 mb-1">Preset Progression</label>
+                            <select id="progression-select" class="w-full bg-studio-bg border border-studio-border rounded-xl px-3 py-2 text-xs sm:text-sm text-slate-100 font-medium focus:outline-none focus:border-amber-500">
+                                <option value="pop">Pop Anthem (I–V–vi–IV): C – G – Am – F</option>
+                                <option value="folk">Classic Folk (I–IV–V–I): G – C – D – G</option>
+                                <option value="blues">12-Bar Blues Groove: E – A – E – B5</option>
+                                <option value="rock">Rock Drive: Am – F – C – G</option>
+                            </select>
+                        </div>
+
+                        <!-- Progression Chord Slots Display -->
+                        <div id="progression-slots" class="grid grid-cols-4 gap-2 my-3">
+                            <!-- 4-bar visual slots populated via JS -->
+                        </div>
+                    </div>
+
+                    <!-- BPM Slider & 4-Beat Visual Metronome -->
+                    <div class="pt-3 border-t border-studio-border space-y-2.5">
+                        <div class="flex items-center justify-between">
+                            <span class="text-xs font-semibold text-slate-300 flex items-center gap-1.5">
+                                <i data-lucide="gauge" class="w-3.5 h-3.5 text-amber-400"></i>
+                                Tempo: <span id="bpm-value" class="font-mono text-amber-400 font-bold">92 BPM</span>
+                            </span>
+                            <!-- 4 Beat LEDs -->
+                            <div class="flex items-center gap-1.5" id="beat-leds">
+                                <span class="beat-led w-3 h-3 rounded-full bg-studio-elevated border border-studio-border transition-all"></span>
+                                <span class="beat-led w-3 h-3 rounded-full bg-studio-elevated border border-studio-border transition-all"></span>
+                                <span class="beat-led w-3 h-3 rounded-full bg-studio-elevated border border-studio-border transition-all"></span>
+                                <span class="beat-led w-3 h-3 rounded-full bg-studio-elevated border border-studio-border transition-all"></span>
+                            </div>
+                        </div>
+                        <input id="bpm-slider" type="range" min="60" max="160" value="92" aria-label="Tempo BPM" class="w-full accent-amber-500 cursor-pointer h-1.5 bg-studio-elevated rounded-lg">
+                    </div>
+                </section>
+            </div>
+        </main>
+
+        <!-- Right Sidebar / Drawer: AI Guitar Coach (Gemini 3 Flash) -->
+        <aside id="ai-coach-drawer" class="fixed inset-y-0 right-0 z-40 w-full sm:w-[400px] xl:static xl:w-[390px] bg-studio-card border-l border-studio-border flex flex-col transform translate-x-full xl:translate-x-0 transition-transform duration-300 ease-in-out shadow-2xl xl:shadow-none">
+            <!-- Coach Header -->
+            <div class="p-4 border-b border-studio-border flex items-center justify-between bg-studio-elevated/50">
+                <div class="flex items-center gap-2.5">
+                    <div class="w-9 h-9 rounded-xl bg-gradient-to-tr from-amber-500 to-orange-600 flex items-center justify-center text-slate-950 shadow-sm">
+                        <i data-lucide="bot" class="w-5 h-5"></i>
+                    </div>
+                    <div>
+                        <h2 class="text-sm font-bold text-white flex items-center gap-1.5">
+                            AI Guitar Coach
+                            <span class="w-2 h-2 rounded-full bg-emerald-400 animate-pulse"></span>
+                        </h2>
+                        <p class="text-[11px] text-slate-400">Powered by Gemini 3 Flash</p>
+                    </div>
+                </div>
+                <div class="flex items-center gap-1.5">
+                    <button id="clear-coach-btn" type="button" title="Reset Coach Chat" class="p-2 rounded-lg text-slate-400 hover:text-white hover:bg-studio-bg transition-colors">
+                        <i data-lucide="rotate-ccw" class="w-4 h-4"></i>
+                    </button>
+                    <button id="close-coach-mobile" type="button" title="Close Coach" class="xl:hidden p-2 rounded-lg text-slate-400 hover:text-white hover:bg-studio-bg transition-colors">
+                        <i data-lucide="x" class="w-4 h-4"></i>
+                    </button>
+                </div>
+            </div>
+
+            <!-- Quick Prompt Chips -->
+            <div class="p-3 border-b border-studio-border bg-studio-bg/50">
+                <div class="text-[10px] font-bold uppercase tracking-wider text-slate-400 mb-2">Quick Coaching Prompts</div>
+                <div class="flex flex-wrap gap-1.5" id="coach-quick-prompts">
+                    <button type="button" data-prompt="How do I switch between C and G faster without muting strings?" class="coach-chip text-[11px] px-2.5 py-1.5 rounded-lg bg-studio-elevated hover:bg-amber-500/20 hover:text-amber-300 border border-studio-border text-slate-300 text-left transition-all">
+                        ⚡ Switch C → G faster
+                    </button>
+                    <button type="button" data-prompt="Give me a structured 10-minute beginner finger warm-up routine." class="coach-chip text-[11px] px-2.5 py-1.5 rounded-lg bg-studio-elevated hover:bg-amber-500/20 hover:text-amber-300 border border-studio-border text-slate-300 text-left transition-all">
+                        🔥 10-min finger warm-up
+                    </button>
+                    <button type="button" data-prompt="Explain the A Minor Pentatonic scale and how to solo with it." class="coach-chip text-[11px] px-2.5 py-1.5 rounded-lg bg-studio-elevated hover:bg-amber-500/20 hover:text-amber-300 border border-studio-border text-slate-300 text-left transition-all">
+                        🎸 A Minor Pentatonic
+                    </button>
+                    <button type="button" data-prompt="Suggest a soulful 4-chord acoustic progression with strumming pattern." class="coach-chip text-[11px] px-2.5 py-1.5 rounded-lg bg-studio-elevated hover:bg-amber-500/20 hover:text-amber-300 border border-studio-border text-slate-300 text-left transition-all">
+                        🎵 4-chord progression
+                    </button>
+                </div>
+            </div>
+
+            <!-- Coach Messages Feed -->
+            <div id="coach-messages" class="flex-1 overflow-y-auto p-4 space-y-3.5">
+                <!-- Initial Welcome Message -->
+                <div class="flex items-start gap-2.5 animate-fade-in">
+                    <div class="w-7 h-7 rounded-lg bg-amber-500/20 border border-amber-500/30 flex items-center justify-center text-amber-400 shrink-0 mt-0.5">
+                        <i data-lucide="sparkles" class="w-3.5 h-3.5"></i>
+                    </div>
+                    <div class="bg-studio-elevated border border-studio-border rounded-2xl rounded-tl-sm p-3 text-xs sm:text-sm text-slate-200 coach-markdown">
+                        <p>Hey there! I’m your <strong>FretQuest AI Guitar Coach</strong>.</p>
+                        <p>Click any fret on the fretboard to hear it, try the <strong>Note Finder Quiz</strong> to earn XP, or ask me anything about chords, finger placement, scales, or strumming!</p>
+                    </div>
+                </div>
+            </div>
+
+            <!-- Coach Thinking Indicator -->
+            <div id="coach-loading" class="hidden px-4 py-2 items-center gap-2 text-xs text-amber-400">
+                <i data-lucide="loader-2" class="w-4 h-4 animate-spin"></i>
+                <span>Coach is tuning up a response...</span>
+            </div>
+
+            <!-- Coach Input Form -->
+            <form id="coach-form" class="p-3 border-t border-studio-border bg-studio-elevated/40">
+                <div class="flex items-end gap-2 bg-studio-bg border border-studio-border focus-within:border-amber-500 rounded-xl p-1.5 transition-colors">
+                    <textarea
+                        id="coach-input"
+                        rows="1"
+                        placeholder="Ask about chords, theory, or tabs..."
+                        class="w-full max-h-28 bg-transparent text-xs sm:text-sm text-slate-100 placeholder-slate-500 px-2.5 py-1.5 resize-none focus:outline-none"
+                    ></textarea>
+                    <button type="submit" id="coach-send-btn" class="shrink-0 p-2 rounded-lg bg-amber-500 hover:bg-amber-400 text-slate-950 font-semibold transition-all active:scale-95">
+                        <i data-lucide="send" class="w-4 h-4"></i>
+                    </button>
+                </div>
+            </form>
+        </aside>
+    </div>
+
+    <!-- Toast Notification Banner -->
+    <div id="toast-banner" class="fixed bottom-5 left-1/2 -translate-x-1/2 z-50 pointer-events-none opacity-0 translate-y-2 transition-all duration-300">
+        <div class="px-4 py-2 rounded-full bg-amber-500 text-slate-950 font-bold text-xs shadow-xl flex items-center gap-2">
+            <i data-lucide="award" class="w-4 h-4"></i>
+            <span id="toast-text">+25 XP!</span>
+        </div>
+    </div>
+
+    <script>
+        /**
+         * ============================================================================
+         * 1. MUSIC THEORY DATA & GUITAR CONSTANTS
+         * ============================================================================
+         */
+        const CHROMATIC_NOTES = ['C', 'C#', 'D', 'D#', 'E', 'F', 'F#', 'G', 'G#', 'A', 'A#', 'B'];
+        const NATURAL_NOTES = ['C', 'D', 'E', 'F', 'G', 'A', 'B'];
+
+        // Standard Tuning from Top Row (String 1: High E4) to Bottom Row (String 6: Low E2)
+        // Visual convention in guitar tabs & fretboard diagrams puts High E on top, Low E on bottom
+        const GUITAR_STRINGS = [
+            { stringNum: 1, name: 'E4', note: 'E', octave: 4, midi: 64, freq: 329.63, wound: false, thickness: 1.5 },
+            { stringNum: 2, name: 'B3', note: 'B', octave: 3, midi: 59, freq: 246.94, wound: false, thickness: 2.0 },
+            { stringNum: 3, name: 'G3', note: 'G', octave: 3, midi: 55, freq: 196.00, wound: false, thickness: 2.5 },
+            { stringNum: 4, name: 'D3', note: 'D', octave: 3, midi: 50, freq: 146.83, wound: true,  thickness: 3.2 },
+            { stringNum: 5, name: 'A2', note: 'A', octave: 2, midi: 45, freq: 110.00, wound: true,  thickness: 4.0 },
+            { stringNum: 6, name: 'E2', note: 'E', octave: 2, midi: 40, freq: 82.41,  wound: true,  thickness: 4.8 }
+        ];
+
+        const NUM_FRETS = 12;
+
+        // Scales Definition
+        const SCALES = {
+            none: { name: 'None', root: null, notes: [] },
+            C_major: { name: 'C Major', root: 'C', notes: ['C', 'D', 'E', 'F', 'G', 'A', 'B'] },
+            A_minor_pent: { name: 'A Minor Pentatonic', root: 'A', notes: ['A', 'C', 'D', 'E', 'G'] },
+            G_major: { name: 'G Major', root: 'G', notes: ['G', 'A', 'B', 'C', 'D', 'E', 'F#'] },
+            E_blues: { name: 'E Blues Scale', root: 'E', notes: ['E', 'G', 'A', 'A#', 'B', 'D'] }
+        };
+
+        // Chord Library: frets & fingers indexed from String 1 (High E) to String 6 (Low E)
+        // fret: -1 = muted (X), 0 = open (O), 1..12 = fret number
+        const CHORD_LIBRARY = {
+            // Open Chords
+            C:  { symbol: 'C',  name: 'C Major (Open)',       category: 'open',  frets: [0, 1, 0, 2, 3, -1], fingers: [0, 1, 0, 2, 3, 0] },
+            G:  { symbol: 'G',  name: 'G Major (Open)',       category: 'open',  frets: [3, 0, 0, 0, 2, 3],  fingers: [4, 0, 0, 0, 2, 3] },
+            D:  { symbol: 'D',  name: 'D Major (Open)',       category: 'open',  frets: [2, 3, 2, 0, -1, -1],fingers: [2, 3, 1, 0, 0, 0] },
+            Am: { symbol: 'Am', name: 'A Minor (Open)',       category: 'open',  frets: [0, 1, 2, 2, 0, -1], fingers: [0, 1, 3, 2, 0, 0] },
+            Em: { symbol: 'Em', name: 'E Minor (Open)',       category: 'open',  frets: [0, 0, 0, 2, 2, 0],  fingers: [0, 0, 0, 3, 2, 0] },
+            E:  { symbol: 'E',  name: 'E Major (Open)',       category: 'open',  frets: [0, 0, 1, 2, 2, 0],  fingers: [0, 0, 1, 3, 2, 0] },
+            A:  { symbol: 'A',  name: 'A Major (Open)',       category: 'open',  frets: [0, 2, 2, 2, 0, -1], fingers: [0, 3, 2, 1, 0, 0] },
+            F:  { symbol: 'F',  name: 'F Major (Easy / Mini)',category: 'open',  frets: [1, 1, 2, 3, -1, -1],fingers: [1, 1, 2, 3, 0, 0] },
+
+            // Barre & Power Chords
+            F_barre:  { symbol: 'F',   name: 'F Major (E-Shape Barre)', category: 'barre', frets: [1, 1, 2, 3, 3, 1],   fingers: [1, 1, 2, 4, 3, 1] },
+            Bm:       { symbol: 'Bm',  name: 'B Minor (A-Shape Barre)', category: 'barre', frets: [2, 3, 4, 4, 2, -1],  fingers: [1, 2, 4, 3, 1, 0] },
+            G5:       { symbol: 'G5',  name: 'G5 Power Chord',          category: 'barre', frets: [-1, -1, -1, 5, 5, 3],fingers: [0, 0, 0, 4, 3, 1] },
+            A5:       { symbol: 'A5',  name: 'A5 Power Chord',          category: 'barre', frets: [-1, -1, -1, 7, 7, 5],fingers: [0, 0, 0, 4, 3, 1] },
+            C5:       { symbol: 'C5',  name: 'C5 Power Chord',          category: 'barre', frets: [-1, -1, 5, 5, 3, -1],fingers: [0, 0, 4, 3, 1, 0] },
+            D5:       { symbol: 'D5',  name: 'D5 Power Chord',          category: 'barre', frets: [-1, -1, 7, 7, 5, -1],fingers: [0, 0, 4, 3, 1, 0] },
+            B5:       { symbol: 'B5',  name: 'B5 Power Chord',          category: 'barre', frets: [-1, -1, 4, 4, 2, -1],fingers: [0, 0, 4, 3, 1, 0] },
+            Cmaj7:    { symbol: 'Cmaj7',name: 'C Major 7 (Barre)',      category: 'barre', frets: [3, 5, 4, 5, 3, -1],  fingers: [1, 4, 2, 3, 1, 0] }
+        };
+
+        // Preset Progressions
+        const PROGRESSIONS = {
+            pop:   { name: 'Pop Anthem (I–V–vi–IV)', chords: ['C', 'G', 'Am', 'F'] },
+            folk:  { name: 'Classic Folk (I–IV–V–I)', chords: ['G', 'C', 'D', 'G'] },
+            blues: { name: '12-Bar Blues Groove',    chords: ['E', 'A', 'E', 'B5'] },
+            rock:  { name: 'Rock Drive',             chords: ['Am', 'F', 'C', 'G'] }
+        };
+
+        /**
+         * ============================================================================
+         * 2. WEB AUDIO API: KARPLUS-STRONG PLUCKED STRING SYNTHESIZER
+         * ============================================================================
+         */
+        class GuitarAudioEngine {
+            constructor() {
+                this.ctx = null;
+                this.masterGain = null;
+                this.tone = 'acoustic'; // 'acoustic' | 'nylon' | 'electric'
+            }
+
+            ensureContext() {
+                if (!this.ctx) {
+                    const AudioCtx = window.AudioContext || window.webkitAudioContext;
+                    this.ctx = new AudioCtx();
+                    this.masterGain = this.ctx.createGain();
+                    this.masterGain.gain.value = 0.65;
+
+                    // Subtle studio compressor to keep multi-string strums warm & balanced
+                    const compressor = this.ctx.createDynamicsCompressor();
+                    compressor.threshold.value = -16;
+                    compressor.knee.value = 18;
+                    compressor.ratio.value = 4;
+                    compressor.attack.value = 0.005;
+                    compressor.release.value = 0.15;
+
+                    this.masterGain.connect(compressor);
+                    compressor.connect(this.ctx.destination);
+                }
+                if (this.ctx.state === 'suspended') {
+                    this.ctx.resume();
+                }
+            }
+
+            setTone(tone) {
+                this.tone = tone;
+            }
+
+            /**
+             * Synthesizes a realistic plucked string using the Karplus-Strong algorithm
+             * rendered into an AudioBuffer with tone-dependent damping & body EQ.
+             */
+            pluckString(frequency, delaySeconds = 0, velocity = 0.85) {
+                this.ensureContext();
+                const sampleRate = this.ctx.sampleRate;
+                const duration = this.tone === 'electric' ? 2.6 : 2.1;
+                const totalSamples = Math.floor(sampleRate * duration);
+
+                const buffer = this.ctx.createBuffer(1, totalSamples, sampleRate);
+                const data = buffer.getChannelData(0);
+
+                // Delay line length determines pitch: N = sampleRate / frequency
+                const period = Math.max(2, Math.round(sampleRate / frequency));
+                const ringBuffer = new Float32Array(period);
+
+                // Excite the string with filtered noise burst (pick pluck)
+                let lastNoise = 0;
+                const pickBrightness = this.tone === 'nylon' ? 0.45 : (this.tone === 'electric' ? 0.85 : 0.72);
+                for (let i = 0; i < period; i++) {
+                    const white = Math.random() * 2 - 1;
+                    // One-pole lowpass on excitation to simulate pick/finger softness
+                    lastNoise = pickBrightness * white + (1 - pickBrightness) * lastNoise;
+                    ringBuffer[i] = lastNoise * velocity;
+                }
+
+                // Damping factor controls sustain & high-frequency decay
+                const decay = this.tone === 'electric' ? 0.9965 : (this.tone === 'nylon' ? 0.9915 : 0.9942);
+                const blend = this.tone === 'nylon' ? 0.42 : 0.5;
+
+                let ptr = 0;
+                for (let i = 0; i < totalSamples; i++) {
+                    const current = ringBuffer[ptr];
+                    const nextPtr = (ptr + 1) % period;
+                    const next = ringBuffer[nextPtr];
+
+                    // Karplus-Strong averaging lowpass filter + feedback decay
+                    const filtered = decay * (blend * current + (1 - blend) * next);
+                    ringBuffer[ptr] = filtered;
+                    data[i] = current;
+                    ptr = nextPtr;
+                }
+
+                const source = this.ctx.createBufferSource();
+                source.buffer = buffer;
+
+                // Acoustic body resonance filter
+                const bodyFilter = this.ctx.createBiquadFilter();
+                if (this.tone === 'nylon') {
+                    bodyFilter.type = 'lowpass';
+                    bodyFilter.frequency.value = 2400;
+                } else if (this.tone === 'electric') {
+                    bodyFilter.type = 'peaking';
+                    bodyFilter.frequency.value = 1400;
+                    bodyFilter.gain.value = 3.5;
+                } else {
+                    bodyFilter.type = 'peaking';
+                    bodyFilter.frequency.value = 210; // Warm dreadnought body resonance
+                    bodyFilter.Q.value = 1.4;
+                    bodyFilter.gain.value = 4.0;
+                }
+
+                const noteGain = this.ctx.createGain();
+                const startTime = this.ctx.currentTime + delaySeconds;
+                noteGain.gain.setValueAtTime(1.0, startTime);
+                noteGain.gain.exponentialRampToValueAtTime(0.001, startTime + duration);
+
+                source.connect(bodyFilter);
+                bodyFilter.connect(noteGain);
+                noteGain.connect(this.masterGain);
+
+                source.start(startTime);
+            }
+
+            /**
+             * Crisp woodblock / rimshot metronome click
+             */
+            playMetronomeClick(isAccent = false) {
+                this.ensureContext();
+                const now = this.ctx.currentTime;
+                const osc = this.ctx.createOscillator();
+                const gain = this.ctx.createGain();
+
+                osc.type = 'triangle';
+                osc.frequency.setValueAtTime(isAccent ? 1150 : 820, now);
+                osc.frequency.exponentialRampToValueAtTime(220, now + 0.045);
+
+                gain.gain.setValueAtTime(isAccent ? 0.35 : 0.2, now);
+                gain.gain.exponentialRampToValueAtTime(0.001, now + 0.05);
+
+                osc.connect(gain);
+                gain.connect(this.masterGain);
+
+                osc.start(now);
+                osc.stop(now + 0.055);
+            }
+        }
+
+        const audioEngine = new GuitarAudioEngine();
+
+        /**
+         * ============================================================================
+         * 3. APPLICATION STATE
+         * ============================================================================
+         */
+        const state = {
+            mode: 'explore',           // 'explore' | 'quiz' | 'looper'
+            showAllNotes: false,
+            activeScale: 'none',
+            activeChordKey: 'C',
+            chordCategory: 'open',
+
+            // Gamification
+            xp: 0,
+            level: 1,
+            streak: 0,
+            quizAttempts: 0,
+            quizCorrect: 0,
+
+            // Quiz State
+            quizDifficulty: 'natural',
+            quizTargetNote: 'G',
+            quizTargetString: null,    // null or 1..6
+
+            // Looper State
+            isLooping: false,
+            bpm: 92,
+            progressionKey: 'pop',
+            currentBarIndex: 0,
+            currentBeatIndex: 0,
+            loopTimerId: null,
+
+            // AI Coach Conversation
+            coachHistory: []
+        };
+
+        /**
+         * ============================================================================
+         * 4. HELPER UTILITIES (NOTE MATH & FREQUENCIES)
+         * ============================================================================
+         */
+        function getNoteInfo(stringIdx, fret) {
+            const stringData = GUITAR_STRINGS[stringIdx];
+            const midi = stringData.midi + fret;
+            const noteIndex = midi % 12;
+            const noteName = CHROMATIC_NOTES[noteIndex];
+            const octave = Math.floor(midi / 12) - 1;
+            const freq = 440 * Math.pow(2, (midi - 69) / 12);
+            return {
+                note: noteName,
+                fullNote: `${noteName}${octave}`,
+                octave,
+                midi,
+                freq,
+                stringNum: stringData.stringNum,
+                fret
+            };
+        }
+
+        function getIntervalName(note, rootNote) {
+            if (!rootNote) return 'Note';
+            const rootIdx = CHROMATIC_NOTES.indexOf(rootNote);
+            const noteIdx = CHROMATIC_NOTES.indexOf(note);
+            const semitones = (noteIdx - rootIdx + 12) % 12;
+            const intervals = ['Root (1)', 'b2', '2nd', 'b3', '3rd', '4th', 'b5', '5th', 'b6', '6th', 'b7', '7th'];
+            return intervals[semitones] || '';
+        }
+
+        /**
+         * ============================================================================
+         * 5. FRETBOARD RENDERING & INTERACTION
+         * ============================================================================
+         */
+        function buildFretboardDOM() {
+            const fretNumbersRow = document.getElementById('fret-numbers-row');
+            const inlaysLayer = document.getElementById('fret-inlays-layer');
+            const stringsMatrix = document.getElementById('strings-matrix');
+
+            // 1. Fret Numbers Header (0 = Open, 1..12)
+            fretNumbersRow.innerHTML = '';
+            for (let f = 0; f <= NUM_FRETS; f++) {
+                const label = document.createElement('div');
+                label.className = f === 0 ? 'text-amber-400 font-bold' : '';
+                label.textContent = f === 0 ? 'OPEN' : f;
+                fretNumbersRow.appendChild(label);
+            }
+
+            // 2. Fret Inlay Dots (Frets 3, 5, 7, 9 single dot; Fret 12 double dot)
+            inlaysLayer.innerHTML = '';
+            const singleDots = [3, 5, 7, 9];
+            for (let f = 0; f <= NUM_FRETS; f++) {
+                const col = document.createElement('div');
+                col.className = 'relative flex flex-col items-center justify-center';
+                if (singleDots.includes(f)) {
+                    col.innerHTML = `<div class="w-4 h-4 rounded-full bg-amber-100/20 border border-amber-200/20 shadow-inner"></div>`;
+                } else if (f === 12) {
+                    col.innerHTML = `
+                        <div class="flex flex-col gap-12">
+                            <div class="w-4 h-4 rounded-full bg-amber-100/25 border border-amber-200/25"></div>
+                            <div class="w-4 h-4 rounded-full bg-amber-100/25 border border-amber-200/25"></div>
+                        </div>
+                    `;
+                }
+                inlaysLayer.appendChild(col);
+            }
+
+            // 3. Build 6 Strings x 13 Fret Columns
+            stringsMatrix.innerHTML = '';
+            GUITAR_STRINGS.forEach((strData, sIdx) => {
+                const row = document.createElement('div');
+                row.className = 'grid grid-cols-[64px_repeat(12,1fr)] h-11 sm:h-12 items-center relative';
+                row.dataset.stringIdx = sIdx;
+
+                for (let f = 0; f <= NUM_FRETS; f++) {
+                    const noteInfo = getNoteInfo(sIdx, f);
+                    const cell = document.createElement('button');
+                    cell.type = 'button';
+                    cell.dataset.stringIdx = sIdx;
+                    cell.dataset.fret = f;
+                    cell.dataset.note = noteInfo.note;
+                    cell.ariaLabel = `String ${strData.stringNum} (${strData.note}), Fret ${f}, Note ${noteInfo.fullNote}`;
+
+                    // Nut on right edge of column 0, metallic fret wire on right edge of frets 1..12
+                    const rightDividerClass = f === 0
+                        ? 'border-r-[5px] border-[#e7dfd1] bg-black/30'
+                        : 'border-r-2 border-slate-400/50';
+
+                    cell.className = `fret-cell group relative h-full flex items-center justify-center focus:outline-none cursor-pointer hover:bg-amber-400/10 transition-colors ${rightDividerClass}`;
+
+                    // Visual Guitar String Line running horizontally across the cell
+                    const stringLine = document.createElement('div');
+                    stringLine.className = `string-line pointer-events-none absolute left-0 right-0 ${strData.wound ? 'string-wound' : 'string-plain'}`;
+                    stringLine.style.height = `${strData.thickness}px`;
+                    cell.appendChild(stringLine);
+
+                    // String name tag on Open column
+                    if (f === 0) {
+                        const openTag = document.createElement('span');
+                        openTag.className = 'open-string-label absolute left-1.5 text-[10px] font-mono font-bold text-slate-400 pointer-events-none';
+                        openTag.textContent = strData.name;
+                        cell.appendChild(openTag);
+                    }
+
+                    // Note / Finger Marker Pill
+                    const marker = document.createElement('div');
+                    marker.className = 'fret-marker relative z-10 w-7 h-7 sm:w-8 sm:h-8 rounded-full flex items-center justify-center font-mono font-bold text-xs shadow-md transition-all duration-150 scale-0 opacity-0 pointer-events-none';
+                    cell.appendChild(marker);
+
+                    cell.addEventListener('click', () => handleFretClick(sIdx, f, cell));
+                    row.appendChild(cell);
+                }
+
+                stringsMatrix.appendChild(row);
+            });
+
+            renderFretboardMarkers();
+        }
+
+        /**
+         * Updates visual markers on the fretboard according to active Chord, Scale, or Show All Notes
+         */
+        function renderFretboardMarkers() {
+            const activeChord = state.activeChordKey ? CHORD_LIBRARY[state.activeChordKey] : null;
+            const scaleObj = SCALES[state.activeScale] || SCALES.none;
+            const badgeEl = document.getElementById('active-chord-badge');
+
+            if (activeChord) {
+                badgeEl.textContent = `Chord: ${activeChord.name}`;
+                badgeEl.classList.remove('hidden');
+            } else {
+                badgeEl.classList.add('hidden');
+            }
+
+            const cells = document.querySelectorAll('.fret-cell');
+            cells.forEach(cell => {
+                const sIdx = parseInt(cell.dataset.stringIdx, 10);
+                const fret = parseInt(cell.dataset.fret, 10);
+                const note = cell.dataset.note;
+                const marker = cell.querySelector('.fret-marker');
+
+                // Reset marker classes
+                marker.className = 'fret-marker relative z-10 w-7 h-7 sm:w-8 sm:h-8 rounded-full flex items-center justify-center font-mono font-bold text-xs shadow-md transition-all duration-150 pointer-events-none';
+
+                // Priority 1: Active Chord Voicing
+                if (activeChord) {
+                    const chordFret = activeChord.frets[sIdx];
+                    const fingerNum = activeChord.fingers[sIdx];
+
+                    if (fret === 0 && chordFret === -1) {
+                        // Muted String (X) on Open column
+                        marker.textContent = '✕';
+                        marker.classList.add('bg-rose-500/20', 'text-rose-400', 'border', 'border-rose-500/50', 'scale-100', 'opacity-100');
+                        return;
+                    }
+                    if (fret === 0 && chordFret === 0) {
+                        // Open String (O)
+                        marker.textContent = 'O';
+                        marker.classList.add('bg-emerald-500/25', 'text-emerald-300', 'border', 'border-emerald-400', 'scale-100', 'opacity-100');
+                        return;
+                    }
+                    if (fret > 0 && chordFret === fret) {
+                        // Fretted Finger Position (1, 2, 3, 4)
+                        marker.textContent = fingerNum > 0 ? fingerNum : note;
+                        marker.classList.add('bg-amber-500', 'text-slate-950', 'ring-2', 'ring-amber-200', 'scale-105', 'opacity-100');
+                        return;
+                    }
+                }
+
+                // Priority 2: Active Scale Overlay
+                if (scaleObj.notes.length > 0 && scaleObj.notes.includes(note)) {
+                    const isRoot = note === scaleObj.root;
+                    marker.textContent = note;
+                    if (isRoot) {
+                        marker.classList.add('bg-amber-500', 'text-slate-950', 'ring-2', 'ring-amber-200', 'scale-100', 'opacity-100');
+                    } else {
+                        marker.classList.add('bg-sky-500/85', 'text-white', 'border', 'border-sky-300/60', 'scale-95', 'opacity-95');
+                    }
+                    return;
+                }
+
+                // Priority 3: Show All Notes Toggle
+                if (state.showAllNotes) {
+                    marker.textContent = note;
+                    const isNatural = !note.includes('#');
+                    if (isNatural) {
+                        marker.classList.add('bg-slate-800/95', 'text-amber-300', 'border', 'border-amber-500/40', 'scale-90', 'opacity-95');
+                    } else {
+                        marker.classList.add('bg-slate-900/85', 'text-slate-400', 'border', 'border-slate-700', 'scale-85', 'opacity-80');
+                    }
+                    return;
+                }
+
+                // Default: Hidden until hovered/plucked
+                marker.textContent = note;
+                marker.classList.add('bg-amber-400/90', 'text-slate-950', 'scale-0', 'opacity-0', 'group-hover:scale-90', 'group-hover:opacity-80');
+            });
+        }
+
+        /**
+         * Handles clicking any string/fret cell on the fretboard
+         */
+        function handleFretClick(sIdx, fret, cellEl) {
+            const info = getNoteInfo(sIdx, fret);
+
+            // 1. Play Karplus-Strong plucked string audio
+            audioEngine.pluckString(info.freq, 0, 0.9);
+
+            // 2. Animate string vibration across the row
+            const row = cellEl.parentElement;
+            row.querySelectorAll('.string-line').forEach(line => {
+                line.classList.remove('string-vibrating');
+                void line.offsetWidth; // trigger reflow
+                line.classList.add('string-vibrating');
+            });
+
+            // 3. Flash marker briefly
+            const marker = cellEl.querySelector('.fret-marker');
+            marker.classList.add('!scale-110', '!opacity-100');
+            setTimeout(() => {
+                marker.classList.remove('!scale-110', '!opacity-100');
+            }, 260);
+
+            // 4. Update Telemetry Readout
+            const scaleObj = SCALES[state.activeScale];
+            const activeChord = state.activeChordKey ? CHORD_LIBRARY[state.activeChordKey] : null;
+            const referenceRoot = scaleObj.root || (activeChord ? activeChord.symbol.replace(/[^A-G#]/g, '') : 'C');
+            const interval = getIntervalName(info.note, referenceRoot);
+
+            document.getElementById('telemetry-note').textContent = info.fullNote;
+            document.getElementById('telemetry-details').textContent = `String ${info.stringNum} (${GUITAR_STRINGS[sIdx].name}) · Fret ${fret}`;
+            document.getElementById('telemetry-freq').textContent = `${info.freq.toFixed(1)} Hz · ${interval}`;
+
+            // 5. Evaluate Quiz Answer if in Quiz Mode
+            if (state.mode === 'quiz') {
+                evaluateQuizGuess(info);
+            }
+        }
+
+        /**
+         * Strums all playable strings of the active chord (or open strings) sequentially
+         */
+        function strumCurrentBoard(direction = 'down') {
+            const activeChord = state.activeChordKey ? CHORD_LIBRARY[state.activeChordKey] : null;
+            // Strum from Low E (index 5) to High E (index 0) on downstroke
+            const order = direction === 'down' ? [5, 4, 3, 2, 1, 0] : [0, 1, 2, 3, 4, 5];
+            let strumDelay = 0;
+
+            order.forEach(sIdx => {
+                const fret = activeChord ? activeChord.frets[sIdx] : 0;
+                if (fret === -1) return; // Skip muted strings
+
+                const info = getNoteInfo(sIdx, fret);
+                audioEngine.pluckString(info.freq, strumDelay, 0.8);
+
+                // Visual vibration & cell pulse synced with strum delay
+                setTimeout(() => {
+                    const cell = document.querySelector(`.fret-cell[data-string-idx="${sIdx}"][data-fret="${fret}"]`);
+                    if (cell) {
+                        const row = cell.parentElement;
+                        row.querySelectorAll('.string-line').forEach(line => {
+                            line.classList.remove('string-vibrating');
+                            void line.offsetWidth;
+                            line.classList.add('string-vibrating');
+                        });
+                        const marker = cell.querySelector('.fret-marker');
+                        marker.classList.add('!scale-110', '!opacity-100');
+                        setTimeout(() => marker.classList.remove('!scale-110', '!opacity-100'), 250);
+                    }
+                }, strumDelay * 1000);
+
+                strumDelay += 0.042; // 42ms realistic acoustic pick sweep between strings
+            });
+        }
+
+        /**
+         * ============================================================================
+         * 6. CHORD LIBRARY UI & SELECTION
+         * ============================================================================
+         */
+        function renderChordLibrary() {
+            const grid = document.getElementById('chord-buttons-grid');
+            grid.innerHTML = '';
+
+            Object.entries(CHORD_LIBRARY).forEach(([key, chord]) => {
+                if (chord.category !== state.chordCategory) return;
+
+                const isSelected = state.activeChordKey === key;
+                const btn = document.createElement('button');
+                btn.type = 'button';
+                btn.className = isSelected
+                    ? 'p-2.5 rounded-xl bg-amber-500 text-slate-950 font-bold shadow-md shadow-amber-500/20 flex flex-col items-center justify-center transition-all'
+                    : 'p-2.5 rounded-xl bg-studio-elevated hover:bg-slate-700/80 border border-studio-border text-slate-200 flex flex-col items-center justify-center transition-all';
+
+                btn.innerHTML = `
+                    <span class="font-mono text-base font-extrabold">${chord.symbol}</span>
+                    <span class="text-[10px] ${isSelected ? 'text-slate-900 font-semibold' : 'text-slate-400'} truncate max-w-full mt-0.5">
+                        ${chord.name.replace(/\s*\(.*?\)/, '')}
+                    </span>
+                `;
+
+                btn.addEventListener('click', () => {
+                    selectChord(key, true);
+                });
+
+                grid.appendChild(btn);
+            });
+        }
+
+        function selectChord(chordKey, shouldStrum = false) {
+            state.activeChordKey = chordKey;
+            state.activeScale = 'none';
+            document.getElementById('scale-selector').value = 'none';
+
+            const chord = CHORD_LIBRARY[chordKey];
+            if (chord) {
+                document.getElementById('selected-chord-symbol').textContent = chord.symbol;
+                document.getElementById('selected-chord-name').textContent = chord.name;
+
+                // Compute constituent notes from Low E to High E
+                const playedNotes = [];
+                for (let s = 5; s >= 0; s--) {
+                    if (chord.frets[s] >= 0) {
+                        playedNotes.push(getNoteInfo(s, chord.frets[s]).note);
+                    }
+                }
+                document.getElementById('selected-chord-notes').textContent = `Notes: ${playedNotes.join(' · ')}`;
+            }
+
+            renderChordLibrary();
+            renderFretboardMarkers();
+            if (shouldStrum) {
+                strumCurrentBoard('down');
+            }
+        }
+
+        /**
+         * ============================================================================
+         * 7. GAMIFICATION & FRETBOARD NOTE FINDER QUIZ
+         * ============================================================================
+         */
+        function addXP(amount, reasonText) {
+            state.xp += amount;
+            const xpPerLevel = 100;
+            const newLevel = Math.floor(state.xp / xpPerLevel) + 1;
+            const leveledUp = newLevel > state.level;
+            state.level = newLevel;
+
+            const ranks = ['Apprentice', 'Strummer', 'Rhythm Player', 'Fretboard Explorer', 'Lead Guitarist', 'Studio Virtuoso'];
+            const rankTitle = ranks[Math.min(state.level - 1, ranks.length - 1)];
+
+            const currentLevelXP = state.xp % xpPerLevel;
+            document.getElementById('hud-level').textContent = `L${state.level}`;
+            document.getElementById('hud-rank-title').textContent = rankTitle;
+            document.getElementById('hud-xp-text').textContent = `${currentLevelXP} / ${xpPerLevel} XP`;
+            document.getElementById('hud-xp-bar').style.width = `${(currentLevelXP / xpPerLevel) * 100}%`;
+
+            if (leveledUp) {
+                showToast(`🎉 Level Up! You reached Level ${state.level} (${rankTitle})!`);
+            } else if (reasonText) {
+                showToast(`+${amount} XP · ${reasonText}`);
+            }
+        }
+
+        function updateQuizHUD() {
+            document.getElementById('hud-streak').textContent = state.streak;
+            if (state.quizAttempts === 0) {
+                document.getElementById('hud-accuracy').textContent = '--%';
+            } else {
+                const pct = Math.round((state.quizCorrect / state.quizAttempts) * 100);
+                document.getElementById('hud-accuracy').textContent = `${pct}%`;
+            }
+        }
+
+        function generateNewQuizQuestion() {
+            // Hide note hints during quiz for an authentic challenge
+            state.showAllNotes = false;
+            state.activeChordKey = null;
+            state.activeScale = 'none';
+            document.getElementById('scale-selector').value = 'none';
+            updateShowAllNotesBtn();
+            renderFretboardMarkers();
+
+            const pool = state.quizDifficulty === 'natural' ? NATURAL_NOTES : CHROMATIC_NOTES;
+            let nextNote = pool[Math.floor(Math.random() * pool.length)];
+            if (nextNote === state.quizTargetNote) {
+                nextNote = pool[(pool.indexOf(nextNote) + 1) % pool.length];
+            }
+            state.quizTargetNote = nextNote;
+
+            if (state.quizDifficulty === 'string-specific') {
+                state.quizTargetString = Math.floor(Math.random() * 6) + 1;
+                const strObj = GUITAR_STRINGS.find(s => s.stringNum === state.quizTargetString);
+                document.getElementById('quiz-constraint-badge').textContent = `On String ${state.quizTargetString} (${strObj.name})`;
+                document.getElementById('quiz-feedback-msg').innerHTML = `Find <strong class="text-amber-400">${nextNote}</strong> specifically on <strong>String ${state.quizTargetString} (${strObj.name})</strong>!`;
+            } else {
+                state.quizTargetString = null;
+                document.getElementById('quiz-constraint-badge').textContent = 'Any String (Frets 0–12)';
+                document.getElementById('quiz-feedback-msg').innerHTML = `Locate and pluck any <strong class="text-amber-400">${nextNote}</strong> on the fretboard!`;
+            }
+
+            document.getElementById('quiz-target-note').textContent = nextNote;
+        }
+
+        function evaluateQuizGuess(noteInfo) {
+            state.quizAttempts++;
+            const noteMatches = noteInfo.note === state.quizTargetNote;
+            const stringMatches = !state.quizTargetString || noteInfo.stringNum === state.quizTargetString;
+
+            if (noteMatches && stringMatches) {
+                state.quizCorrect++;
+                state.streak++;
+                const bonus = Math.min(state.streak * 5, 25);
+                const earned = 15 + bonus;
+                updateQuizHUD();
+                addXP(earned, `Found ${noteInfo.fullNote}!`);
+
+                document.getElementById('quiz-feedback-msg').innerHTML =
+                    `<span class="text-emerald-400 font-bold">Spot on!</span> That’s <strong>${noteInfo.fullNote}</strong> on String ${noteInfo.stringNum}, Fret ${noteInfo.fret}. Next note...`;
+
+                setTimeout(() => {
+                    if (state.mode === 'quiz') generateNewQuizQuestion();
+                }, 850);
+            } else {
+                state.streak = 0;
+                updateQuizHUD();
+                const hint = !noteMatches
+                    ? `You plucked <strong>${noteInfo.note}</strong> (${noteInfo.fullNote}). Keep looking for <strong class="text-amber-400">${state.quizTargetNote}</strong>!`
+                    : `Right note (<strong>${noteInfo.note}</strong>), but try finding it on <strong>String ${state.quizTargetString}</strong>!`;
+                document.getElementById('quiz-feedback-msg').innerHTML =
+                    `<span class="text-rose-400 font-bold">Not quite!</span> ${hint}`;
+            }
+        }
+
+        /**
+         * ============================================================================
+         * 8. CHORD PROGRESSION LOOPER & METRONOME ENGINE
+         * ============================================================================
+         */
+        function renderProgressionSlots() {
+            const container = document.getElementById('progression-slots');
+            const prog = PROGRESSIONS[state.progressionKey];
+            container.innerHTML = '';
+
+            prog.chords.forEach((chordSymbol, idx) => {
+                const isCurrent = state.isLooping && state.currentBarIndex === idx;
+                const slot = document.createElement('div');
+                slot.className = isCurrent
+                    ? 'py-3 px-2 rounded-xl bg-amber-500 text-slate-950 font-mono font-extrabold text-center shadow-lg shadow-amber-500/25 scale-105 transition-all'
+                    : 'py-3 px-2 rounded-xl bg-studio-bg border border-studio-border text-slate-300 font-mono font-bold text-center transition-all';
+
+                slot.innerHTML = `
+                    <div class="text-[10px] uppercase opacity-70">Bar ${idx + 1}</div>
+                    <div class="text-base mt-0.5">${chordSymbol}</div>
+                `;
+                container.appendChild(slot);
+            });
+        }
+
+        function startProgressionLoop() {
+            if (state.isLooping) return;
+            state.isLooping = true;
+            state.currentBarIndex = 0;
+            state.currentBeatIndex = 0;
+
+            document.getElementById('looper-play-icon').setAttribute('data-lucide', 'square');
+            document.getElementById('looper-play-label').textContent = 'Stop Loop';
+            document.getElementById('looper-play-btn').classList.replace('bg-emerald-500', 'bg-rose-500');
+            document.getElementById('looper-play-btn').classList.replace('hover:bg-emerald-400', 'hover:bg-rose-400');
+            lucide.createIcons();
+
+            const tickStep = () => {
+                if (!state.isLooping) return;
+
+                const prog = PROGRESSIONS[state.progressionKey];
+                const currentChordSymbol = prog.chords[state.currentBarIndex];
+
+                // Update Beat LEDs
+                const leds = document.querySelectorAll('.beat-led');
+                leds.forEach((led, idx) => {
+                    if (idx === state.currentBeatIndex) {
+                        led.className = idx === 0
+                            ? 'beat-led w-3.5 h-3.5 rounded-full bg-amber-400 shadow-md shadow-amber-400/60 scale-110 transition-all'
+                            : 'beat-led w-3 h-3 rounded-full bg-sky-400 shadow-sm shadow-sky-400/60 transition-all';
+                    } else {
+                        led.className = 'beat-led w-3 h-3 rounded-full bg-studio-elevated border border-studio-border transition-all';
+                    }
+                });
+
+                // Play Metronome Click
+                audioEngine.playMetronomeClick(state.currentBeatIndex === 0);
+
+                // On Beat 1: Highlight chord on fretboard and strum downstroke
+                if (state.currentBeatIndex === 0) {
+                    renderProgressionSlots();
+                    if (CHORD_LIBRARY[currentChordSymbol]) {
+                        selectChord(currentChordSymbol, true);
+                    }
+                } else if (state.currentBeatIndex === 2) {
+                    // Subtle rhythmic strum on Beat 3
+                    strumCurrentBoard('down');
+                }
+
+                // Advance Beat & Bar
+                state.currentBeatIndex++;
+                if (state.currentBeatIndex >= 4) {
+                    state.currentBeatIndex = 0;
+                    state.currentBarIndex = (state.currentBarIndex + 1) % prog.chords.length;
+                    addXP(5, null); // Passive practice XP per bar
+                }
+
+                const beatIntervalMs = (60 / state.bpm) * 1000;
+                state.loopTimerId = setTimeout(tickStep, beatIntervalMs);
+            };
+
+            tickStep();
+        }
+
+        function stopProgressionLoop() {
+            state.isLooping = false;
+            clearTimeout(state.loopTimerId);
+            state.loopTimerId = null;
+
+            document.getElementById('looper-play-icon').setAttribute('data-lucide', 'play');
+            document.getElementById('looper-play-label').textContent = 'Start Loop';
+            document.getElementById('looper-play-btn').classList.replace('bg-rose-500', 'bg-emerald-500');
+            document.getElementById('looper-play-btn').classList.replace('hover:bg-rose-400', 'hover:bg-emerald-400');
+
+            document.querySelectorAll('.beat-led').forEach(led => {
+                led.className = 'beat-led w-3 h-3 rounded-full bg-studio-elevated border border-studio-border transition-all';
+            });
+            renderProgressionSlots();
+            lucide.createIcons();
+        }
+
+        /**
+         * ============================================================================
+         * 9. AI GUITAR COACH (GEMINI API: gemini-3-flash-preview)
+         * ============================================================================
+         */
+        const COACH_SYSTEM_INSTRUCTION = `You are FretQuest's friendly, encouraging, and expert AI Guitar Coach.
+Help guitarists of all levels master chord transitions, finger placement, strumming patterns, scales, and music theory.
+Keep answers concise, practical, and easy to read while practicing with a guitar in hand.
+Use Markdown bullet points, bold chord names (e.g., **C Major**, **Am**), and simple ASCII guitar tabs when helpful.`;
+
+        async function askGuitarCoach(userPrompt) {
+            if (!userPrompt.trim()) return;
+
+            const messagesEl = document.getElementById('coach-messages');
+            const loadingEl = document.getElementById('coach-loading');
+            const inputEl = document.getElementById('coach-input');
+            const sendBtn = document.getElementById('coach-send-btn');
+
+            // Append User Message Bubble
+            const userBubble = document.createElement('div');
+            userBubble.className = 'flex justify-end animate-fade-in';
+            userBubble.innerHTML = `
+                <div class="max-w-[85%] bg-amber-500 text-slate-950 font-medium rounded-2xl rounded-tr-sm px-3.5 py-2.5 text-xs sm:text-sm shadow-sm whitespace-pre-wrap">${escapeHTML(userPrompt)}</div>
+            `;
+            messagesEl.appendChild(userBubble);
+            messagesEl.scrollTop = messagesEl.scrollHeight;
+
+            inputEl.value = '';
+            inputEl.style.height = 'auto';
+            sendBtn.disabled = true;
+            loadingEl.classList.remove('hidden');
+            loadingEl.classList.add('flex');
+
+            // Contextualize prompt with what the user currently has selected on the fretboard
+            const activeChord = state.activeChordKey ? CHORD_LIBRARY[state.activeChordKey]?.name : 'None';
+            const activeScale = SCALES[state.activeScale]?.name || 'None';
+            const contextualizedPrompt = `[Studio Context — Active Chord: ${activeChord}, Active Scale: ${activeScale}, Mode: ${state.mode}]\n${userPrompt}`;
+
+            state.coachHistory.push({
+                role: 'user',
+                parts: [{ text: contextualizedPrompt }]
+            });
+
+            try {
+                const reply = await fetchGeminiWithBackoff(state.coachHistory);
+                state.coachHistory.push({
+                    role: 'model',
+                    parts: [{ text: reply }]
+                });
+
+                const safeHtml = window.marked && window.DOMPurify
+                    ? DOMPurify.sanitize(marked.parse(reply))
+                    : `<p>${escapeHTML(reply)}</p>`;
+
+                const coachBubble = document.createElement('div');
+                coachBubble.className = 'flex items-start gap-2.5 animate-fade-in';
+                coachBubble.innerHTML = `
+                    <div class="w-7 h-7 rounded-lg bg-amber-500/20 border border-amber-500/30 flex items-center justify-center text-amber-400 shrink-0 mt-0.5">
+                        <i data-lucide="sparkles" class="w-3.5 h-3.5"></i>
+                    </div>
+                    <div class="flex-1 min-w-0 bg-studio-elevated border border-studio-border rounded-2xl rounded-tl-sm p-3 text-xs sm:text-sm text-slate-200 coach-markdown break-words">
+                        ${safeHtml}
+                    </div>
+                `;
+                messagesEl.appendChild(coachBubble);
+                lucide.createIcons();
+                addXP(10, 'Coach Session');
+
+            } catch (err) {
+                state.coachHistory.pop();
+                const errBubble = document.createElement('div');
+                errBubble.className = 'bg-rose-950/60 border border-rose-800 rounded-xl p-3 text-xs text-rose-200 animate-fade-in';
+                errBubble.textContent = err.message || 'Unable to reach AI Guitar Coach right now. Please try again.';
+                messagesEl.appendChild(errBubble);
+            } finally {
+                loadingEl.classList.add('hidden');
+                loadingEl.classList.remove('flex');
+                sendBtn.disabled = false;
+                messagesEl.scrollTop = messagesEl.scrollHeight;
+            }
+        }
+
+        async function fetchGeminiWithBackoff(contents) {
+            const apiKey = ""; // Provided automatically at runtime
+            const apiUrl = `https://generativelanguage.googleapis.com/v1beta/models/gemini-3-flash-preview:generateContent?key=${apiKey}`;
+
+            const payload = {
+                contents: contents,
+                systemInstruction: {
+                    parts: [{ text: COACH_SYSTEM_INSTRUCTION }]
+                }
+            };
+
+            const delays = [1000, 2000, 4000, 8000];
+            for (let attempt = 0; attempt <= delays.length; attempt++) {
+                try {
+                    const res = await fetch(apiUrl, {
+                        method: 'POST',
+                        headers: { 'Content-Type': 'application/json' },
+                        body: JSON.stringify(payload)
+                    });
+
+                    if (!res.ok) {
+                        if ((res.status === 429 || res.status >= 500) && attempt < delays.length) {
+                            await new Promise(r => setTimeout(r, delays[attempt]));
+                            continue;
+                        }
+                        throw new Error(`Coach service returned status ${res.status}`);
+                    }
+
+                    const data = await res.json();
+                    const text = data.candidates?.[0]?.content?.parts?.[0]?.text;
+                    if (!text) throw new Error('Received empty response from AI Coach.');
+                    return text;
+                } catch (error) {
+                    if (attempt < delays.length) {
+                        await new Promise(r => setTimeout(r, delays[attempt]));
+                        continue;
+                    }
+                    throw error;
+                }
+            }
+        }
+
+        /**
+         * ============================================================================
+         * 10. UI CONTROLS, MODE SWITCHING & INITIALIZATION
+         * ============================================================================
+         */
+        function updateShowAllNotesBtn() {
+            const btn = document.getElementById('toggle-all-notes');
+            if (state.showAllNotes) {
+                btn.classList.add('bg-amber-500/20', 'border-amber-500', 'text-amber-300');
+                btn.classList.remove('bg-studio-elevated', 'text-slate-300');
+            } else {
+                btn.classList.remove('bg-amber-500/20', 'border-amber-500', 'text-amber-300');
+                btn.classList.add('bg-studio-elevated', 'text-slate-300');
+            }
+        }
+
+        function switchStudioMode(newMode) {
+            state.mode = newMode;
+
+            // Update Mode Tab Styling
+            document.querySelectorAll('.mode-tab-btn').forEach(btn => {
+                const isTarget = btn.dataset.mode === newMode;
+                btn.className = isTarget
+                    ? 'mode-tab-btn active flex items-center gap-2 px-3.5 py-2 rounded-xl text-xs sm:text-sm font-semibold bg-amber-500 text-slate-950 shadow-sm transition-all'
+                    : 'mode-tab-btn flex items-center gap-2 px-3.5 py-2 rounded-xl text-xs sm:text-sm font-medium bg-studio-elevated text-slate-300 hover:text-white hover:bg-slate-700/70 transition-all';
+            });
+
+            const quizBanner = document.getElementById('quiz-banner');
+            if (newMode === 'quiz') {
+                stopProgressionLoop();
+                quizBanner.classList.remove('hidden');
+                generateNewQuizQuestion();
+            } else {
+                quizBanner.classList.add('hidden');
+                if (newMode === 'looper' && !state.isLooping) {
+                    startProgressionLoop();
+                } else if (newMode === 'explore' && state.isLooping) {
+                    stopProgressionLoop();
+                }
+            }
+        }
+
+        let toastTimer = null;
+        function showToast(msg) {
+            const banner = document.getElementById('toast-banner');
+            document.getElementById('toast-text').textContent = msg;
+            banner.classList.remove('opacity-0', 'translate-y-2');
+            banner.classList.add('opacity-100', 'translate-y-0');
+            clearTimeout(toastTimer);
+            toastTimer = setTimeout(() => {
+                banner.classList.remove('opacity-100', 'translate-y-0');
+                banner.classList.add('opacity-0', 'translate-y-2');
+            }, 2400);
+        }
+
+        function escapeHTML(str) {
+            const d = document.createElement('div');
+            d.textContent = str;
+            return d.innerHTML;
+        }
+
+        function setupEventListeners() {
+            // Mode Tabs
+            document.querySelectorAll('.mode-tab-btn').forEach(btn => {
+                btn.addEventListener('click', () => switchStudioMode(btn.dataset.mode));
+            });
+
+            // Tone Selector
+            document.getElementById('tone-selector').addEventListener('change', (e) => {
+                audioEngine.setTone(e.target.value);
+                strumCurrentBoard('down');
+            });
+
+            // Show All Notes Toggle
+            document.getElementById('toggle-all-notes').addEventListener('click', () => {
+                state.showAllNotes = !state.showAllNotes;
+                updateShowAllNotesBtn();
+                renderFretboardMarkers();
+            });
+
+            // Scale Overlay Selector
+            document.getElementById('scale-selector').addEventListener('change', (e) => {
+                state.activeScale = e.target.value;
+                if (state.activeScale !== 'none') {
+                    state.activeChordKey = null;
+                    renderChordLibrary();
+                }
+                renderFretboardMarkers();
+            });
+
+            // Clear Fretboard Overlays
+            document.getElementById('clear-board-btn').addEventListener('click', () => {
+                state.activeChordKey = null;
+                state.activeScale = 'none';
+                state.showAllNotes = false;
+                document.getElementById('scale-selector').value = 'none';
+                updateShowAllNotesBtn();
+                renderChordLibrary();
+                renderFretboardMarkers();
+            });
+
+            // Strum Buttons
+            document.getElementById('strum-btn').addEventListener('click', () => strumCurrentBoard('down'));
+            document.getElementById('inspector-strum-btn').addEventListener('click', () => strumCurrentBoard('down'));
+
+            // Chord Category Tabs
+            document.querySelectorAll('.chord-cat-btn').forEach(btn => {
+                btn.addEventListener('click', () => {
+                    state.chordCategory = btn.dataset.chordCat;
+                    document.querySelectorAll('.chord-cat-btn').forEach(b => {
+                        const active = b.dataset.chordCat === state.chordCategory;
+                        b.className = active
+                            ? 'chord-cat-btn px-2.5 py-1 rounded-lg font-semibold bg-amber-500 text-slate-950 transition-all'
+                            : 'chord-cat-btn px-2.5 py-1 rounded-lg font-medium text-slate-400 hover:text-white transition-all';
+                    });
+                    renderChordLibrary();
+                });
+            });
+
+            // Quiz Controls
+            document.getElementById('quiz-difficulty').addEventListener('change', (e) => {
+                state.quizDifficulty = e.target.value;
+                generateNewQuizQuestion();
+            });
+            document.getElementById('quiz-skip-btn').addEventListener('click', () => {
+                state.streak = 0;
+                updateQuizHUD();
+                generateNewQuizQuestion();
+            });
+
+            // Looper Controls
+            document.getElementById('looper-play-btn').addEventListener('click', () => {
+                if (state.isLooping) stopProgressionLoop();
+                else startProgressionLoop();
+            });
+
+            document.getElementById('progression-select').addEventListener('change', (e) => {
+                state.progressionKey = e.target.value;
+                state.currentBarIndex = 0;
+                renderProgressionSlots();
+            });
+
+            document.getElementById('bpm-slider').addEventListener('input', (e) => {
+                state.bpm = parseInt(e.target.value, 10);
+                document.getElementById('bpm-value').textContent = `${state.bpm} BPM`;
+            });
+
+            // AI Coach Drawer Mobile Toggles
+            const coachDrawer = document.getElementById('ai-coach-drawer');
+            document.getElementById('toggle-coach-mobile').addEventListener('click', () => {
+                coachDrawer.classList.remove('translate-x-full');
+            });
+            document.getElementById('close-coach-mobile').addEventListener('click', () => {
+                coachDrawer.classList.add('translate-x-full');
+            });
+
+            // AI Coach Quick Prompts
+            document.querySelectorAll('.coach-chip').forEach(chip => {
+                chip.addEventListener('click', () => {
+                    askGuitarCoach(chip.dataset.prompt);
+                });
+            });
+
+            // AI Coach Form Submit
+            const coachInput = document.getElementById('coach-input');
+            coachInput.addEventListener('input', () => {
+                coachInput.style.height = 'auto';
+                coachInput.style.height = Math.min(coachInput.scrollHeight, 110) + 'px';
+            });
+            coachInput.addEventListener('keydown', (e) => {
+                if (e.key === 'Enter' && !e.shiftKey) {
+                    e.preventDefault();
+                    askGuitarCoach(coachInput.value);
+                }
+            });
+            document.getElementById('coach-form').addEventListener('submit', (e) => {
+                e.preventDefault();
+                askGuitarCoach(coachInput.value);
+            });
+
+            document.getElementById('clear-coach-btn').addEventListener('click', () => {
+                state.coachHistory = [];
+                document.getElementById('coach-messages').innerHTML = `
+                    <div class="flex items-start gap-2.5 animate-fade-in">
+                        <div class="w-7 h-7 rounded-lg bg-amber-500/20 border border-amber-500/30 flex items-center justify-center text-amber-400 shrink-0 mt-0.5">
+                            <i data-lucide="sparkles" class="w-3.5 h-3.5"></i>
+                        </div>
+                        <div class="bg-studio-elevated border border-studio-border rounded-2xl rounded-tl-sm p-3 text-xs sm:text-sm text-slate-200 coach-markdown">
+                            <p>Fresh session started! What would you like to practice next?</p>
+                        </div>
+                    </div>
+                `;
+                lucide.createIcons();
+            });
+        }
+
+        // Initialize Studio on Load
+        window.addEventListener('DOMContentLoaded', () => {
+            buildFretboardDOM();
+            selectChord('C', false);
+            renderProgressionSlots();
+            setupEventListeners();
+            lucide.createIcons();
+        });
+    </script>
+</body>
+</html>
